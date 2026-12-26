@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model AwsAccount {
+  id String @id @default(cuid())
+  name String
+  accountId String @unique
+  authType String @default("role")
+  roleArn String?
+  externalId String?
+  accessKeyId String?
+  secretAccessKey String?
+  regions String
+  enabled Boolean @default(true)
+  cpuThreshold Float @default(85)
+  networkThresholdMbps Float @default(100)
+  createdAt DateTime @default(now())
+  instances Ec2Instance[]
+  alerts Alert[]
+}
+model Ec2Instance {
+  id String @id @default(cuid())
+  awsInstanceId String
+  name String?
+  region String
+  state String
+  instanceType String?
+  privateIp String?
+  publicIp String?
+  lastSeen DateTime @default(now())
+  accountId String
+  account AwsAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  metrics Metric[]
+  alerts Alert[]
+  @@unique([accountId, awsInstanceId, region])
+}
+model Metric {
+  id String @id @default(cuid())
+  timestamp DateTime
+  cpu Float?
+  networkInBytes Float?
+  networkOutBytes Float?
+  networkInMbps Float?
+  networkOutMbps Float?
+  instanceId String
+  instance Ec2Instance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  @@index([instanceId, timestamp])
+}
+model TelegramConfig {
+  id String @id @default("default")
+  botToken String
+  chatId String
+  enabled Boolean @default(true)
+  updatedAt DateTime @updatedAt
+}
+model Alert {
+  id String @id @default(cuid())
+  severity String
+  type String
+  message String
+  value Float?
+  threshold Float?
+  status String @default("ACTIVE")
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  accountId String
+  instanceId String?
+  account AwsAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  instance Ec2Instance? @relation(fields: [instanceId], references: [id], onDelete: SetNull)
+  @@index([createdAt])
+}
